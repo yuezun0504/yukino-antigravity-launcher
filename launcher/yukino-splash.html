@@ -934,10 +934,19 @@
       ];
 
       // Resolve initial scene, quote, and audio from query params
+      // Supported scene values: 'dark', 'light', 'auto' (OS theme), 'daynight' (06:00-18:00 light, else dark), 'random'
       const sceneParam = (params.get('scene') || 'dark').toLowerCase();
-      let sceneMode = sceneParam === 'auto'
-        ? (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
-        : (sceneParam === 'light' ? 'light' : 'dark');
+      let sceneMode = 'dark';
+      if (sceneParam === 'light') {
+        sceneMode = 'light';
+      } else if (sceneParam === 'auto') {
+        sceneMode = (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
+      } else if (sceneParam === 'daynight') {
+        const hr = new Date().getHours();
+        sceneMode = (hr >= 6 && hr < 18) ? 'light' : 'dark';
+      } else if (sceneParam === 'random') {
+        sceneMode = Math.random() < 0.5 ? 'light' : 'dark';
+      }
 
       const quoteParam = (params.get('quote') || 'random').toLowerCase();
       let quoteIdx = quoteParam === 'random'
