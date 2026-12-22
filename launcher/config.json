@@ -1,0 +1,12 @@
+{
+  "antigravityExe": "",
+  "displayMode": "fullscreen",
+  "skipSplashWhenRunning": true,
+  "scene": "dark",
+  "quote": "random",
+  "audio": true,
+  "autoCloseMs": 1800,
+  "warmupDelayMs": 900,
+  "windowWidth": 1152,
+  "windowHeight": 648
+}
