@@ -6,7 +6,8 @@
     Desktop & Start Menu shortcuts without modifying Antigravity itself.
 #>
 param(
-    [switch]$AutoPreview
+    [switch]$AutoPreview,
+    [switch]$BindOriginal
 )
 
 Set-StrictMode -Version Latest
@@ -22,6 +23,16 @@ $InstallDir = Join-Path $env:LOCALAPPDATA 'YukinoAntigravityLauncher'
 $ShortcutName = 'Antigravity · 雪之下雪乃.lnk'
 
 function Find-AntigravityExe {
+    $existingCfgPath = Join-Path $InstallDir 'config.json'
+    if (Test-Path -LiteralPath $existingCfgPath) {
+        try {
+            $prev = Get-Content -LiteralPath $existingCfgPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($prev.antigravityExe -and (Test-Path -LiteralPath $prev.antigravityExe)) {
+                return [string]$prev.antigravityExe
+            }
+        } catch {}
+    }
+
     $candidates = @(
         (Join-Path $env:LOCALAPPDATA 'Programs\Antigravity\Antigravity.exe'),
         (Join-Path $env:LOCALAPPDATA 'Programs\antigravity\Antigravity.exe'),
@@ -112,7 +123,11 @@ $filesToCopy = @(
     'yukino-antigravity.ico',
     'launch.vbs',
     'Launch-YukinoAntigravity.ps1',
+    'Bind-OriginalShortcuts.ps1',
+    'Restore-OriginalShortcuts.ps1',
     'Uninstall-Launcher.ps1',
+    '接管原版Antigravity图标.bat',
+    '恢复原版Antigravity图标.bat',
     '卸载启动器.bat',
     'README.txt'
 )
@@ -143,41 +158,50 @@ $jsonOut = $cfgObj | ConvertTo-Json -Depth 5
 [System.IO.File]::WriteAllText($destCfgPath, $jsonOut, (New-Object System.Text.UTF8Encoding($false)))
 
 Write-Host ''
-Write-Host '[3/4] 正在创建桌面与开始菜单快捷方式...' -ForegroundColor Gray
+Write-Host '[3/4] 正在配置快捷方式...' -ForegroundColor Gray
 $wsh = New-Object -ComObject WScript.Shell
 $wscriptPath = Join-Path $env:SystemRoot 'System32\wscript.exe'
 $vbsTarget = Join-Path $InstallDir 'launch.vbs'
 $iconFile = Join-Path $InstallDir 'yukino-antigravity.ico'
 
-$shortcutLocations = @(
-    (Join-Path ([Environment]::GetFolderPath('Desktop')) $ShortcutName),
-    (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\$ShortcutName")
-)
+if ($BindOriginal) {
+    $bindScript = Join-Path $InstallDir 'Bind-OriginalShortcuts.ps1'
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $bindScript
+} else {
+    $shortcutLocations = @(
+        (Join-Path ([Environment]::GetFolderPath('Desktop')) $ShortcutName),
+        (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\$ShortcutName")
+    )
 
-foreach ($lnkPath in $shortcutLocations) {
-    $sc = $wsh.CreateShortcut($lnkPath)
-    $sc.TargetPath = $wscriptPath
-    $sc.Arguments = "//B //NoLogo `"$vbsTarget`""
-    $sc.WorkingDirectory = $InstallDir
-    $sc.IconLocation = "$iconFile,0"
-    $sc.Description = '雪之下雪乃 × Google Antigravity 专属启动器'
-    $sc.Save()
-    Write-Host "  已创建: $lnkPath" -ForegroundColor Green
+    foreach ($lnkPath in $shortcutLocations) {
+        $sc = $wsh.CreateShortcut($lnkPath)
+        $sc.TargetPath = $wscriptPath
+        $sc.Arguments = "//B //NoLogo `"$vbsTarget`""
+        $sc.WorkingDirectory = $InstallDir
+        $sc.IconLocation = "$iconFile,0"
+        $sc.Description = '雪之下雪乃 × Google Antigravity 专属启动器'
+        $sc.Save()
+        Write-Host "  已创建: $lnkPath" -ForegroundColor Green
+    }
 }
 
 Write-Host ''
 Write-Host '[4/4] 安装完成！' -ForegroundColor Cyan
-Write-Host '  • 桌面和开始菜单已生成「Antigravity · 雪之下雪乃」图标。' -ForegroundColor White
-Write-Host '  • 右键该快捷方式 ->「固定到任务栏」，即可从任务栏一键启动。' -ForegroundColor White
-Write-Host "  • 自定义场景/台词/音效/全屏或窗口模式请编辑: $destCfgPath" -ForegroundColor Gray
-Write-Host '  • 本启动器不修改 Antigravity 官方本体，版本自动更新完全不受影响。' -ForegroundColor Gray
+if ($BindOriginal) {
+    Write-Host '  • 已直接绑定到你原有的 Antigravity 图标（桌面 / 开始菜单 / 任务栏）。' -ForegroundColor White
+    Write-Host '  • 以后照常点原来的 Antigravity 图标即可全屏播放雪乃动画（最小化切回不重播）。' -ForegroundColor White
+} else {
+    Write-Host '  • 桌面和开始菜单已生成「Antigravity · 雪之下雪乃」图标。' -ForegroundColor White
+    Write-Host '  • 如想直接点原版 Antigravity 图标生效，可双击目录内的「接管原版Antigravity图标.bat」。' -ForegroundColor White
+}
+Write-Host "  • 自定义配置请编辑: $destCfgPath" -ForegroundColor Gray
 Write-Host ''
 
 if ($AutoPreview) {
     Write-Host '正在为你全屏播放雪之下雪乃启动动画预览...' -ForegroundColor Cyan
     $psLauncher = Join-Path $InstallDir 'Launch-YukinoAntigravity.ps1'
     Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$psLauncher`" -ForceSplash"
-} else {
+} elseif (-not $BindOriginal) {
     $ans = Read-Host '是否立即预览一次全屏启动动画？(Y/N，默认 Y)'
     if ([string]::IsNullOrWhiteSpace($ans) -or $ans -match '^[Yy]') {
         $psLauncher = Join-Path $InstallDir 'Launch-YukinoAntigravity.ps1'

@@ -18,6 +18,11 @@ $ShortcutName = 'Antigravity · 雪之下雪乃.lnk'
 Write-Host ''
 Write-Host '正在移除雪之下雪乃 × Antigravity 启动器...' -ForegroundColor Cyan
 
+$restoreScript = Join-Path $InstallDir 'Restore-OriginalShortcuts.ps1'
+if (Test-Path -LiteralPath $restoreScript) {
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $restoreScript
+}
+
 $shortcuts = @(
     (Join-Path ([Environment]::GetFolderPath('Desktop')) $ShortcutName),
     (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\$ShortcutName")
@@ -35,7 +40,7 @@ if (Test-Path -LiteralPath $InstallDir) {
 }
 
 Write-Host ''
-Write-Host '卸载完成（Antigravity 官方程序与个人数据未受任何影响）。' -ForegroundColor White
+Write-Host '卸载完成（原版 Antigravity 快捷方式已自动恢复，官方程序与个人数据未受任何影响）。' -ForegroundColor White
 Write-Host '如之前曾固定到任务栏，右键任务栏旧图标选择「从任务栏取消固定」即可。' -ForegroundColor Gray
 Write-Host ''
 Read-Host '按回车键退出'
